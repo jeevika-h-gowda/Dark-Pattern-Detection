@@ -1,12 +1,51 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dark Scan Test Page</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 12px; }
+  section { border: 1px solid #ccc; border-radius: 8px; padding: 12px; margin-bottom: 16px; }
+  h2 { margin-top: 0; font-size: 16px; }
+  .advertisement-box { background: #f3f3f3; padding: 8px; }
+</style>
+</head>
 <body>
-  <h1>Test Shop</h1>
-  <p>Limited time offer! Hurry, offer ends in 10 minutes!</p>
-  <p>Only 2 left in stock.</p>
-  <p>Delivery fee and platform fee added at checkout.</p>
-  <div class="sponsored-banner"><p>Sponsored</p></div>
-  <label><input type="checkbox" checked> Add insurance for Rs. 99</label>
+
+<h1>Dark Scan test page</h1>
+<p>Open with Live Server, then click "Rescan This Page" in the extension.</p>
+
+<section>
+  <h2>1. Urgency / Scarcity (expect 4)</h2>
+  <p><span>Only 2 left in stock</span></p>
+  <p><span>Ends in 05:00</span></p>
+  <p><span>Limited time deal</span></p>
+  <p><span>Hurry up, offer ends soon</span></p>
+</section>
+
+<section>
+  <h2>2. Preselected options (expect 1)</h2>
+  <label><input type="checkbox" checked> Add travel insurance for Rs. 99</label><br>
+  <label><input type="checkbox"> Subscribe to newsletter (not selected, should NOT count)</label>
+</section>
+
+<section>
+  <h2>3. Confirmshaming (expect 1)</h2>
+  <button>Yes, give me 20% off</button>
   <button>No thanks, I don't want to save money</button>
+</section>
+
+<section>
+  <h2>4. Hidden costs (expect 1)</h2>
+  <p>Ticket price: Rs. 500</p>
+  <p>Convenience fee added at checkout</p>
+</section>
+
+<section>
+  <h2>5. Disguised ads (expect 1)</h2>
+  <div class="advertisement-box"><a href="#">Buy cheap gadgets now</a></div>
+  <div class="advertisement-box"><a href="#">Sponsored: this one is labelled, should NOT count</a></div>
+</section>
+
 </body>
 </html>

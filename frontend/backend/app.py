@@ -1,260 +1,262 @@
+import os
+from datetime import datetime, timezone
+from urllib.parse import urlparse
+
 from flask import Flask, request, jsonify
 from flask_cors import CORS
-from urllib.request import Request, urlopen
-from urllib.parse import urlparse
-from html.parser import HTMLParser
-import re
-import socket
-import ipaddress
+from pymongo import MongoClient
+from pymongo.errors import PyMongoError
+from dotenv import load_dotenv
+
+
+# Load MongoDB credentials from the .env file next to this app.py
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 app = Flask(__name__)
 
-CORS(app, origins=[
-    "http://127.0.0.1:5500",
-    "http://localhost:5500"
-])
+# Allow requests from the Chrome extension during development
+CORS(app)
 
+# Our five supported detection categories
+PATTERN_CATEGORIES = [
+    "Urgency / Scarcity",
+    "Preselected Options",
+    "Confirmshaming",
+    "Hidden Costs",
+    "Disguised Ads"
+]
 
-class WebsiteTextExtractor(HTMLParser):
+# Websites supported by our project
+ALLOWED_DOMAINS = [
+    "amazon.in",
+    "amazon.com",
+    "flipkart.com",
+    "bookmyshow.com",
+    "makemytrip.com",
+    "dominos.co.in"
+]
 
-    def __init__(self):
-        super().__init__()
-        self.text = []
-        self.skip_content = False
-        self.preselected = []
-        self.ad_markers = []
-        self._last_checked = None
+# ------------------------------------------------------------------
+# MongoDB connection
+# Uses MONGO_URI from .env (Atlas). If it is missing, falls back to a
+# MongoDB installed on this computer so saving still works.
+# ------------------------------------------------------------------
+MONGO_URI = os.getenv("MONGO_URI") or "mongodb://localhost:27017"
 
-    def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
+mongo_client = None
+reports_collection = None
 
-        if tag in ["script", "style", "noscript", "svg"]:
-            self.skip_content = True
+try:
+    mongo_client = MongoClient(
+        MONGO_URI,
+        serverSelectionTimeoutMS=5000
+    )
 
-        # Pre-checked checkboxes
-        if (tag == "input"
-                and (a.get("type") or "").lower() == "checkbox"
-                and "checked" in a):
-            item = {
-                "hint": a.get("name") or a.get("id") or a.get("value") or "",
-                "label": ""
-            }
-            self.preselected.append(item)
-            self._last_checked = item
+    # Test the connection immediately and print the result
+    mongo_client.admin.command("ping")
 
-        # Elements marked as ads
-        marker = ((a.get("class") or "") + " " + (a.get("id") or "")).lower()
-        if re.search(r"sponsored|advert|promoted", marker):
-            self.ad_markers.append(marker.strip())
+    database = mongo_client["dark_scan_db"]
+    reports_collection = database["scan_reports"]
 
-    def handle_endtag(self, tag):
-        if tag in ["script", "style", "noscript", "svg"]:
-            self.skip_content = False
+    print("MongoDB connected successfully.")
 
-    def handle_data(self, data):
-        if not self.skip_content:
-            cleaned = data.strip()
-            if cleaned:
-                self.text.append(cleaned)
-                if self._last_checked and not self._last_checked["label"]:
-                    self._last_checked["label"] = cleaned
-                    self._last_checked = None
+except Exception as error:
+    print("MongoDB CONNECTION FAILED:", error)
+    print("Check MONGO_URI in .env and Atlas Network Access (IP address).")
 
-
-def validate_url(url):
+    # Keep the collection available so a later save can still retry
     try:
-        parsed = urlparse(url)
+        database = mongo_client["dark_scan_db"]
+        reports_collection = database["scan_reports"]
+    except Exception:
+        reports_collection = None
 
-        if parsed.scheme not in ["http", "https"]:
+
+def is_supported_website(url):
+    """Check whether the URL belongs to one of our five websites."""
+
+    try:
+        parsed_url = urlparse(url)
+
+        if parsed_url.scheme not in ["http", "https"]:
             return False
 
-        if not parsed.hostname or parsed.username or parsed.password:
+        hostname = (parsed_url.hostname or "").lower()
+
+        if not hostname:
             return False
 
-        # TESTING ONLY: allow local test pages. Remove for final version.
-        if parsed.hostname in ["127.0.0.1", "localhost"]:
-            return True
+        if parsed_url.username or parsed_url.password:
+            return False
 
-        addresses = socket.getaddrinfo(
-            parsed.hostname, None, type=socket.SOCK_STREAM
-        )
-        for address in addresses:
-            ip = ipaddress.ip_address(address[4][0])
-            if not ip.is_global:
-                return False
+        for domain in ALLOWED_DOMAINS:
+            if hostname == domain or hostname.endswith("." + domain):
+                return True
 
-        return True
+        return False
 
     except Exception:
         return False
 
 
-def fetch_website(url):
-    req = Request(
-        url,
-        headers={
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/120.0 Safari/537.36"
-            ),
-            "Accept-Language": "en-US,en;q=0.9"
-        }
-    )
-
-    with urlopen(req, timeout=15) as response:
-        content_type = response.headers.get("Content-Type", "").lower()
-        if "text/html" not in content_type:
-            raise ValueError("The URL does not return an HTML webpage.")
-        html = response.read(2_000_000).decode("utf-8", errors="ignore")
-
-    return html
+@app.route("/", methods=["GET"])
+def home():
+    return jsonify({
+        "message": "Dark Scan Flask backend is running."
+    })
 
 
-PATTERNS = {
-    "Fake Urgency": [
-        r"limited time offer", r"offer ends", r"ends in \d+", r"deal ends",
-        r"act now", r"hurry", r"only today", r"countdown",
-        r"ending soon", r"sale ends", r"today only"
-    ],
-    "Scarcity": [
-        r"only \d+ left", r"\d+ left in stock", r"few items left",
-        r"limited stock", r"almost sold out", r"selling fast",
-        r"last few available", r"only few left", r"hurry, only"
-    ],
-    "Confirmshaming": [
-        r"no thanks", r"i don't want", r"i do not want",
-        r"i hate saving money", r"miss out on", r"no, i don't"
-    ],
-    "Hidden Costs": [
-        r"additional fees", r"extra charges", r"processing fee",
-        r"convenience fee", r"handling fee", r"handling charges",
-        r"delivery fee", r"service fee", r"platform fee",
-        r"packaging fee", r"payment handling"
-    ],
-    "Disguised Ads": [
-        r"\bsponsored\b", r"\bpromoted\b",
-        r"advertisement", r"paid promotion", r"\bad\b by"
-    ]
-}
+@app.route("/api/health", methods=["GET"])
+def health():
+    """Check backend and database connection."""
 
-RISKY_CHECKBOX = (
-    r"insur|protect|warranty|donat|newsletter|subscribe|gift|add|offer|share"
-)
+    database_status = "not configured"
+
+    if mongo_client is not None:
+        try:
+            mongo_client.admin.command("ping")
+            database_status = "connected"
+        except PyMongoError as error:
+            database_status = "disconnected: " + str(error)[:200]
+
+    return jsonify({
+        "backend": "running",
+        "database": database_status
+    })
 
 
-def detect_dark_patterns(text, preselected=None, ad_markers=None):
-    detected = []
-    text = text.lower()
+@app.route("/api/reports", methods=["POST"])
+def save_report():
+    """Receive a scan report from the Chrome extension."""
 
-    for category, keywords in PATTERNS.items():
-        matched = []
-        for k in keywords:
-            m = re.search(k, text)
-            if m:
-                matched.append(m.group(0))
+    if reports_collection is None:
+        return jsonify({
+            "success": False,
+            "message": "MongoDB is not configured."
+        }), 503
 
-        if category == "Disguised Ads" and ad_markers:
-            matched += ["element marked: " + m for m in ad_markers[:3]]
+    data = request.get_json(silent=True)
 
-        if matched:
-            detected.append({
-                "pattern": category,
-                "description": (
-                    "Possible " + category.lower()
-                    + " indicators found on the website."
-                ),
-                "evidence": matched
-            })
+    if not isinstance(data, dict):
+        return jsonify({
+            "success": False,
+            "message": "Invalid JSON request."
+        }), 400
 
-    pre = [
-        (p["label"] or p["hint"])
-        for p in (preselected or [])
-        if re.search(RISKY_CHECKBOX, (p["label"] + " " + p["hint"]).lower())
-    ]
-    if pre:
-        detected.append({
-            "pattern": "Preselected Options",
-            "description": "Possible preselected options found on the website.",
-            "evidence": pre
-        })
+    url = data.get("url")
+    score = data.get("score")
+    patterns = data.get("patterns")
 
-    return detected
+    if not isinstance(url, str) or not is_supported_website(url):
+        return jsonify({
+            "success": False,
+            "message": "This website is not supported."
+        }), 400
 
+    if isinstance(score, bool) or not isinstance(score, (int, float)):
+        return jsonify({
+            "success": False,
+            "message": "Invalid risk score."
+        }), 400
 
-@app.route("/api/scan", methods=["POST"])
-def scan_website():
+    if not 0 <= score <= 100:
+        return jsonify({
+            "success": False,
+            "message": "Risk score must be between 0 and 100."
+        }), 400
+
+    if not isinstance(patterns, list):
+        return jsonify({
+            "success": False,
+            "message": "Invalid detection results."
+        }), 400
+
+    if not all(isinstance(item, dict) for item in patterns):
+        return jsonify({
+            "success": False,
+            "message": "Each detection result must be an object."
+        }), 400
+
+    parsed_url = urlparse(url)
+    hostname = parsed_url.hostname.lower()
+
+    report = {
+        "site": hostname,
+        "url": url,
+        "score": score,
+        "patterns": patterns,
+        "categories": PATTERN_CATEGORIES,
+        "created_at": datetime.now(timezone.utc)
+    }
+
     try:
-        data = request.get_json(silent=True) or {}
-        url = data.get("url", "").strip()
+        result = reports_collection.insert_one(report)
 
-        if not url:
-            return jsonify({
-                "success": False,
-                "message": "Please enter a website URL."
-            }), 400
-
-        if not validate_url(url):
-            return jsonify({
-                "success": False,
-                "message": "Please enter a valid public website URL."
-            }), 400
-
-        html = fetch_website(url)
-
-        extractor = WebsiteTextExtractor()
-        extractor.feed(html)
-        website_text = " ".join(extractor.text)
-
-        results = detect_dark_patterns(
-            website_text, extractor.preselected, extractor.ad_markers
-        )
-        source = "visible page text"
-
-        # Fallback for JavaScript-heavy sites: scan the raw HTML too
-        if not results:
-            results = detect_dark_patterns(html)
-            source = "raw page source (JavaScript-heavy site)"
-
-        if not website_text and not results:
-            return jsonify({
-                "success": False,
-                "message": "No readable website content was found."
-            }), 422
-
-        if results:
-            message = (
-                "Possible dark patterns were detected. "
-                "Please review the findings."
-            )
-        else:
-            message = (
-                "No known dark pattern indicators were detected "
-                "in the extracted website text."
-            )
+        print("Report saved:", result.inserted_id)
 
         return jsonify({
             "success": True,
-            "url": url,
-            "message": message,
-            "total_detected": len(results),
-            "results": results,
-            "scanned": source,
-            "note": (
-                "This is a rule-based prototype. "
-                "Results are indicators, not proof of deceptive design."
-            )
-        })
+            "message": "Scan report saved successfully.",
+            "report_id": str(result.inserted_id)
+        }), 201
 
-    except Exception:
+    except PyMongoError as error:
+        print("Database save error:", error)
+
         return jsonify({
             "success": False,
-            "message": (
-                "Unable to scan this website. "
-                "It may be unavailable or block automated access."
-            )
+            "message": "Could not save the scan report. Check MongoDB connection."
+        }), 500
+
+
+@app.route("/api/reports", methods=["GET"])
+def get_reports():
+    """Retrieve previously saved scan reports."""
+
+    if reports_collection is None:
+        return jsonify({
+            "success": False,
+            "message": "MongoDB is not configured."
+        }), 503
+
+    try:
+        limit = request.args.get("limit", default=20, type=int)
+
+        if limit is None or limit < 1:
+            limit = 20
+
+        limit = min(limit, 100)
+
+        reports = list(
+            reports_collection
+            .find()
+            .sort("created_at", -1)
+            .limit(limit)
+        )
+
+        for report in reports:
+            report["_id"] = str(report["_id"])
+            report["created_at"] = report["created_at"].isoformat()
+
+        return jsonify({
+            "success": True,
+            "count": len(reports),
+            "reports": reports
+        })
+
+    except PyMongoError as error:
+        print("Database retrieval error:", error)
+
+        return jsonify({
+            "success": False,
+            "message": "Could not retrieve scan reports."
         }), 500
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(
+        host="127.0.0.1",
+        port=5000,
+        debug=True
+    )

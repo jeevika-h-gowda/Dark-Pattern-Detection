@@ -1,41 +1,186 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Dark Scan</title>
-  <link rel="stylesheet" href="popup.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dark Pattern Detection</title>
+    <link rel="stylesheet" href="popup.css">
+
+    <style>
+        .toggles {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 12px 0;
+        }
+
+        .toggles label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        /* Logo */
+        .header-logo {
+            width: 65px;
+            height: 65px;
+            object-fit: contain;
+            display: block;
+            margin: 0 auto 10px;
+            border-radius: 12px;
+        }
+
+        header {
+            text-align: center;
+        }
+
+        /* Button icons */
+        .action-icon {
+            width: 19px;
+            height: 19px;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+
+        #scanButton,
+        #dashboardButton {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+    </style>
 </head>
+
 <body>
-  <div class="app">
+
     <header>
-      <h1>Dark Scan</h1>
-      <p>Dark pattern detector</p>
+
+        <!-- Project Logo -->
+        <img
+            src="icons/icon128.png"
+            alt="Dark Pattern Detection Logo"
+            class="header-logo"
+        >
+
+        <h1>Dark Pattern Detection</h1>
+
+        <p>
+            Detect misleading website designs before they influence your decisions.
+        </p>
+
     </header>
 
-    <button id="scanBtn">Scan this page</button>
-    <p id="status" class="status">Open a shopping page, then click Scan.</p>
+    <main>
 
-    <section id="result" hidden>
-      <div class="gauge-wrap">
-        <svg viewBox="0 0 120 120" class="gauge">
-          <circle class="track" cx="60" cy="60" r="54"></circle>
-          <circle id="arc" class="arc" cx="60" cy="60" r="54"></circle>
-        </svg>
-        <div class="gauge-text">
-          <span id="scoreNum">0</span><span class="pct">%</span>
+        <div class="toggles">
+
+            <label>
+                <input type="checkbox" id="liveToggle">
+                Live detection ON
+            </label>
+
+            <label>
+                <input type="checkbox" id="highlightToggle">
+                Show patterns (red highlights)
+            </label>
+
         </div>
-      </div>
 
-      <div id="level" class="level"></div>
-      <p id="summary" class="summary"></p>
+        <!-- Rescan Button with Search Icon -->
+        <button id="scanButton">
 
-      <div id="patterns"></div>
+            <svg class="action-icon" viewBox="0 0 24 24"
+                 fill="none" stroke="currentColor"
+                 stroke-width="2.5" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m16 16 4 4"></path>
+            </svg>
 
-      <button id="clearBtn" class="secondary">Clear highlights</button>
-    </section>
+            Rescan This Page
 
-    <footer>Rule-based indicators, not proof of deceptive design.</footer>
-  </div>
-  <script src="popup.js"></script>
+        </button>
+
+        <!-- Dashboard Button with Dashboard Icon -->
+        <button id="dashboardButton">
+
+            <svg class="action-icon" viewBox="0 0 24 24"
+                 fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round">
+                <rect x="3" y="3" width="8" height="8" rx="1"></rect>
+                <rect x="13" y="3" width="8" height="5" rx="1"></rect>
+                <rect x="13" y="10" width="8" height="11" rx="1"></rect>
+                <rect x="3" y="13" width="8" height="8" rx="1"></rect>
+            </svg>
+
+            Open Dashboard
+
+        </button>
+
+        <p id="status">
+            Open a supported website. Results appear automatically.
+        </p>
+
+        <section id="results" hidden>
+
+            <div class="score-card">
+
+                <div class="gauge">
+
+                    <svg viewBox="0 0 120 120">
+
+                        <circle
+                            class="gauge-bg"
+                            cx="60"
+                            cy="60"
+                            r="48">
+                        </circle>
+
+                        <circle
+                            id="gaugeProgress"
+                            class="gauge-progress"
+                            cx="60"
+                            cy="60"
+                            r="48">
+                        </circle>
+
+                    </svg>
+
+                    <div class="gauge-text">
+                        <span id="score">0%</span>
+                        <small>Risk Score</small>
+                    </div>
+
+                </div>
+
+                <h2 id="riskLevel">Low Risk</h2>
+
+                <p id="summary">
+                    Scan completed.
+                </p>
+
+            </div>
+
+            <h3>Detected Patterns</h3>
+
+            <div id="patterns"></div>
+
+            <button id="clearButton" class="secondary">
+                Clear Highlights
+            </button>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>Dark Pattern Detection System | Mini Project</p>
+    </footer>
+
+    <script src="scanner.js"></script>
+    <script src="popup.js"></script>
+
 </body>
 </html>

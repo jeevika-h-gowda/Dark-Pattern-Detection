@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dark Pattern Detection Dashboard</title>
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+
+<body>
+
+    <header class="header">
+        <div>
+            <h1>Dark Pattern Detection</h1>
+            <p>Dashboard</p>
+        </div>
+
+        <span class="project-tag"></span>
+    </header>
+
+    <main class="container">
+
+        <section class="welcome">
+            <h2>Scan Overview</h2>
+            <p>
+                Review your website scans and understand potentially
+                misleading design patterns.
+            </p>
+        </section>
+
+        <section class="stats">
+
+            <div class="stat-card">
+                <p>Total Scans</p>
+                <h2 id="totalScans">0</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Average Risk Score</p>
+                <h2 id="averageScore">0%</h2>
+            </div>
+
+            <div class="stat-card">
+                <p>Highest Risk Score</p>
+                <h2 id="highRiskScans">0%</h2>
+            </div>
+
+        </section>
+
+        <section class="history-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Scan History</h2>
+                    <p>Previously scanned websites</p>
+                </div>
+
+                <button id="clearHistoryButton" class="clear-button">
+                    Clear History
+                </button>
+            </div>
+
+            <div id="historyContainer">
+
+                <div class="empty-state" id="emptyState">
+                    <h3>No Scan History Yet</h3>
+                    <p>
+                        Open a supported product page and click
+                        Scan This Page to get started.
+                    </p>
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="privacy-section">
+            <h3>Privacy Information</h3>
+            <p>
+                Your scan history is stored locally in this browser.
+                When you click Scan, a report is also sent through our Flask backend to MongoDB Atlas, including the page URL. Clearing history here does not delete the Atlas copy.
+            </p>
+        </section>
+
+    </main>
+
+    <footer>
+        <p>Dark Pattern Detection System | Mini Project</p>
+    </footer>
+
+    <script src="dashboard.js"></script>
+
+</body>
+</html>
