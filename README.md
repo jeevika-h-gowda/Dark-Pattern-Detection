@@ -10,7 +10,7 @@
 **Dark patterns** are deceptive website designs that push users into choices they never meant to make.
 They work against users while looking completely harmless, hiding inside the buttons, offers and checkboxes we trust every day.
 One careless click can cost users money or lead to an unwanted purchase.
-**Dark Pattern Detection** examines the page you are on and exposes these tricks as you browse.
+**Dark Pattern Detection extension** examines the page you are on and exposes these tricks as you browse.
 It highlights what it finds, explains why and shows a risk score, so you can **decide before you click**.
 
 ## Contents
