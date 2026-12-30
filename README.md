@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="logo.png" width="100" align="middle" alt="Eye logo">
+  <img src="images/logo.png" width="100" align="middle" alt="Eye logo">
   &nbsp;Dark Pattern Detection
 </h1>
 
@@ -59,33 +59,33 @@ It highlights what it finds, explains why and shows a risk score, so you can **d
 
 ### Extension Popup
 
-<p align="center"><img src="popup.png" width="320" alt="Extension popup"></p>
+<p align="center"><img src="images/popup.png" width="320" alt="Extension popup"></p>
 
 ### Dark Patterns Detected
 
 **Pre-selected option (Amazon)**
 
-![Pre-selected option](example-preselected.png)
+![Pre-selected option](images/example-preselected.png)
 
 **Urgency (Amazon)**
 
-![Limited time deal](example-urgency.png)
+![Limited time deal](images/example-urgency.png)
 
 **Hidden cost (BookMyShow)**
 
-<p align="center"><img src="example-hidden-cost.png" width="500" alt="Convenience fee"></p>
+<p align="center"><img src="images/example-hidden-cost.png" width="500" alt="Convenience fee"></p>
 
 **urgency  (MakeMyTrip)**
 
-![Payment deadline](example-payment-deadline.png)
+![Payment deadline](images/example-payment-deadline.png)
 
 ### Dashboard
 
-![Dashboard](dashboard.png)
+![Dashboard](images/dashboard.png)
 
 ### MongoDB Atlas Database
 
-![MongoDB Atlas](mongodb.png)
+![MongoDB Atlas](images/mongodb.png)
 
 ## Browser Compatibility
 
